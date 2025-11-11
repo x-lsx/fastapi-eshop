@@ -1,0 +1,81 @@
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from typing import List, Optional
+from fastapi import status, HTTPException
+
+from ..models.user import User
+from ..schemas.auth_user import UserResponse, UserCreate, UserLogin, Token, UserUpdate
+from ..repositories.user_rep import UserRepository
+from utils.user_jwt import hash_password, verify_password, create_access_token, decode_token
+
+class UserService:
+    
+    def __init__(self, db: AsyncSession):
+        self.user_repository = UserRepository(db)
+        
+    async def register_user(self, user_data: UserCreate) -> UserResponse:
+        
+        username_existing = await self.user_repository.get_by_username(user_data.username)
+        if username_existing:
+            raise ValueError("Username already taken")
+        
+        
+        if user_data.email:
+            email_existing = await self.user_repository.get_by_email(user_data.email)
+            if email_existing:
+                raise ValueError("Email already registered")
+            
+                
+        user_dict = user_data.model_dump()
+        user_dict["hashed_password"] = hash_password(user_dict.pop("password"))
+
+        user = await self.user_repository.create(user_dict)
+        return UserResponse.model_validate(user)
+
+    async def login_user(self, user_data: UserLogin) -> Token:
+        
+        user = await self.user_repository.get_by_username(user_data.username)
+        if not user or not verify_password(user_data.password, user.hashed_password):
+             raise HTTPException(status_code = status.HTTP_401_UNAUTHORIZED
+                                 , detail = "Invalid username or password")
+             
+        if not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="User account is disabled"
+            )
+            
+        access_token = create_access_token(user_id = user.id, username = user.username)
+        return Token(access_token = access_token)
+    
+    async def update_user(self, user_id: int, user_data: UserUpdate) -> UserResponse:
+        
+        user = await self.user_repository.get_by_id(user_id)
+        
+        if not user:
+            raise HTTPException(status_code = status.HTTP_404_NOT_FOUND, detail = "User not found")
+        
+        update_data = user_data.model_dump(exclude_unset = True)
+        
+        if 'password' in update_data:
+            update_data['hashed_password'] = hash_password(update_data.pop('password'))
+        
+        updated_user = await self.user_repository.update(user_id, update_data
+                                                         )
+        return UserResponse.model_validate(updated_user)
+    
+    async def curren_user(self, user_token: str) -> UserResponse:
+        
+        payload = decode_token(user_token)
+        if not payload:
+            raise HTTPException(status_code = status.HTTP_401_UNAUTHORIZED, detail = "Invalide token")
+        
+        user_id = payload.get("id")
+        if not user_id:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")
+        
+        user = await self.user_repository.get_by_id(user_id)
+        if not user:
+            raise HTTPException(status_code = status.HTTP_404_NOT_FOUND, detail = "User not found")
+            
+        return UserResponse.model_validate(user)
