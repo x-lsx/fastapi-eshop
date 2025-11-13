@@ -46,6 +46,17 @@ class ProductService:
         products_response = [ProductResponse.model_validate(prod) for prod in products]
         
         return ProductListResponse(products=products_response, total=len(products_response))
+
+    async def get_products_by_category_slug(self, slug: str):
+        category = await self.category_repository.get_by_slug(slug)
+        if not category:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Категория '{slug}' не найдена"
+            )
+        
+        products = await self.product_repo.get_by_category_id(category.id)
+        return [ProductResponse.model_validate(p) for p in products]
     
     async def create_product(self, product_data: ProductCreate) -> ProductResponse:
         """Создать новый продукт"""

@@ -29,7 +29,7 @@ class UserService:
         user_dict = user_data.model_dump()
         user_dict["hashed_password"] = hash_password(user_dict.pop("password"))
 
-        user = await self.user_repository.create(user_dict)
+        user = await self.user_repository.create(UserCreate(**user_dict))
         return UserResponse.model_validate(user)
 
     async def login_user(self, user_data: UserLogin) -> Token:
@@ -46,7 +46,7 @@ class UserService:
             )
             
         access_token = create_access_token(user_id = user.id, username = user.username)
-        return Token(access_token = access_token)
+        return Token(access_token=access_token, token_type="bearer")
     
     async def update_user(self, user_id: int, user_data: UserUpdate) -> UserResponse:
         
@@ -64,7 +64,7 @@ class UserService:
                                                          )
         return UserResponse.model_validate(updated_user)
     
-    async def curren_user(self, user_token: str) -> UserResponse:
+    async def current_user(self, user_token: str) -> UserResponse:
         
         payload = decode_token(user_token)
         if not payload:
