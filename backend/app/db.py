@@ -3,14 +3,13 @@ from sqlalchemy.orm import DeclarativeBase
 from typing import AsyncGenerator
 
 from .config import settings
-# Асинхронный движок
+
 engine = create_async_engine(
     settings.database_url,
     echo=True, 
     future=True  
 )
 
-# Асинхронная фабрика сессий
 AsyncSessionLocal = async_sessionmaker(
     engine,
     class_=AsyncSession,

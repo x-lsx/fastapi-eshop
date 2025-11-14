@@ -5,7 +5,7 @@ import os
 
 class Settings(BaseSettings):
     app_name: str = "FastAPI Shop"
-    debug: bool = True
+    debug: bool = False
     database_url: str = "sqlite+aiosqlite:///./shop.db"  
     cors_origins: Union[List[str], str] = [
         "http://localhost:5173",

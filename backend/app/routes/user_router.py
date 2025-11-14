@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, status, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db import get_db
-from schemas.auth_user import UserCreate, UserLogin, UserResponse, Token, UserUpdate
-from services.user_service import UserService
-from utils.user_jwt import get_current_user
-from models.user import User
+from ..db import get_db
+from ..schemas.auth_user import UserCreate, UserLogin, UserResponse, Token, UserUpdate
+from ..services.user_service import UserService
+from ..utils.user_jwt import get_current_user
+from ..models.user import User
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -17,7 +17,7 @@ async def register_user(user_data: UserCreate, db: AsyncSession = Depends(get_db
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
-@router.post("/login", response_model = UserResponse, status_code = status.HTTP_200_OK)
+@router.post("/login", response_model = Token, status_code = status.HTTP_200_OK)
 async def login_user(user_data: UserLogin, db: AsyncSession = Depends(get_db)):
     service = UserService(db)
     return await service.login_user(user_data)

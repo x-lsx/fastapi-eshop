@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field, ConfigDict, model_validator
 from typing import Any, List, Optional
 from datetime import datetime
 
-from models.cart import CartItem, Cart
+from ..models.cart import CartItem, Cart
 
 from .product import ProductResponse
 

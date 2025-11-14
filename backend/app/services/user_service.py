@@ -6,30 +6,29 @@ from fastapi import status, HTTPException
 from ..models.user import User
 from ..schemas.auth_user import UserResponse, UserCreate, UserLogin, Token, UserUpdate
 from ..repositories.user_rep import UserRepository
-from utils.user_jwt import hash_password, verify_password, create_access_token, decode_token
-
+from ..utils.user_jwt import create_access_token, decode_token
+from ..utils.security import hash_password, verify_password
 class UserService:
     
     def __init__(self, db: AsyncSession):
         self.user_repository = UserRepository(db)
         
     async def register_user(self, user_data: UserCreate) -> UserResponse:
-        
+
         username_existing = await self.user_repository.get_by_username(user_data.username)
         if username_existing:
             raise ValueError("Username already taken")
-        
-        
+
         if user_data.email:
             email_existing = await self.user_repository.get_by_email(user_data.email)
             if email_existing:
                 raise ValueError("Email already registered")
-            
-                
+
+        # Готовим dict для репозитория
         user_dict = user_data.model_dump()
         user_dict["hashed_password"] = hash_password(user_dict.pop("password"))
 
-        user = await self.user_repository.create(UserCreate(**user_dict))
+        user = await self.user_repository.create(user_dict)
         return UserResponse.model_validate(user)
 
     async def login_user(self, user_data: UserLogin) -> Token:
@@ -45,7 +44,11 @@ class UserService:
                 detail="User account is disabled"
             )
             
-        access_token = create_access_token(user_id = user.id, username = user.username)
+        access_token = create_access_token(
+            user_id=user.id,
+            username=user.username,
+            is_superuser=user.is_superuser
+        )
         return Token(access_token=access_token, token_type="bearer")
     
     async def update_user(self, user_id: int, user_data: UserUpdate) -> UserResponse:

@@ -3,6 +3,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
 
+from ..utils.security import hash_password
+
 from ..models.user import User
 from ..schemas.auth_user import UserCreate
 
@@ -44,9 +46,8 @@ class UserRepository:
         await self.db.refresh(user)
         return user    
     
-    async def create(self, user_data: UserCreate) -> User:
-        """Создает Пользователя"""
-        user = User(**user_data.model_dump())
+    async def create(self, user_data: dict) -> User:
+        user = User(**user_data)
         self.db.add(user)
         await self.db.commit()
         await self.db.refresh(user)

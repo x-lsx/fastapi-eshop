@@ -5,30 +5,28 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional
 from jose import JWTError, jwt
 from passlib.context import CryptContext
-from config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES
+
 
 from ..repositories.user_rep import UserRepository
 from ..db import get_db
 
+from ..config import settings
+
+SECRET_KEY = settings.SECRET_KEY
+ALGORITHM = settings.ALGORITHM
+ACCESS_TOKEN_EXPIRE_MINUTES = settings.ACCESS_TOKEN_EXPIRE_MINUTES
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
-def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
 
-def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
-
-def create_access_token(user_id: int, username: str, expires_delta: Optional[timedelta] = None) -> str:
-    """Создает JWT токен, содержащий ID и username"""
+def create_access_token(user_id: int, username: str, is_superuser: bool, expires_delta=None):
     to_encode = {
         "id": user_id,
         "username": username,
+        "is_superuser": is_superuser,
         "exp": datetime.now(timezone.utc) + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
     }
-
-    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
-    return encoded_jwt
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
 def decode_token(token: str) -> Optional[dict]:
@@ -64,4 +62,12 @@ async def get_current_user(
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
 
+    return user
+
+async def get_current_superuser(user = Depends(get_current_user)):
+    if not user.is_superuser:
+        raise HTTPException(
+            status_code=403,
+            detail="You are not allowed to perform this action"
+        )
     return user

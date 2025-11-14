@@ -7,6 +7,7 @@ from ..services.cart_service import CartService
 from ..schemas.cart import CartResponse, CartItemCreate, CartItemUpdate, CartItemResponse
 from ..models.user import User
 from ..utils.user_jwt import get_current_user
+
 router = APIRouter(prefix = '/cart', tags = ['cart'])
 
 @router.get("/", response_model=CartResponse)
